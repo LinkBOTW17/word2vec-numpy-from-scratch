@@ -2,6 +2,7 @@ import os
 import urllib.request
 import zipfile
 from collections import Counter
+import numpy as np 
 
 def download_text8(save_dir="data"):
     """
@@ -64,25 +65,73 @@ def build_vocab(words, min_freq=5):
     
     return word2id, id2word, vocab_counts
 
+
+def generate_training_data(words, word2id, window_size=2):
+    """
+    Slides a window across the text to generate (center_word, context_word) integer pairs.
+    """
+    print(f"Generating training pairs (window_size={window_size})...")
+    
+    # First, convert all words to their integer IDs. Skip words not in our vocab.
+    word_indices = [word2id[w] for w in words if w in word2id]
+    
+    training_data = []
+    
+    for i in range(len(word_indices)):
+        center_word = word_indices[i]
+        
+        # Determine the sliding window boundaries (handle edges of the text)
+        start = max(0, i - window_size)
+        end = min(len(word_indices), i + window_size + 1)
+        
+        for j in range(start, end):
+            if i != j: # Don't pair the center word with itself
+                context_word = word_indices[j]
+                training_data.append((center_word, context_word))
+                
+    print(f"Total training pairs generated: {len(training_data)}")
+    return training_data
+
+def get_negative_sampling_probabilities(vocab_counts, word2id, power=0.75):
+    """
+    Implements the Unigram distribution raised to the 3/4 power.
+    This is a critical optimization from the original Word2Vec paper.
+    """
+    print("Calculating negative sampling probabilities...")
+    vocab_size = len(word2id)
+    probabilities = np.zeros(vocab_size)
+    
+    # Fill the array with raw counts
+    for word, count in vocab_counts.items():
+        word_idx = word2id[word]
+        probabilities[word_idx] = count
+        
+    # Raise to the power of 0.75
+    probabilities = np.power(probabilities, power)
+    
+    # Normalize so they sum to 1.0 (making it a valid probability distribution)
+    probabilities = probabilities / np.sum(probabilities)
+    
+    return probabilities
+
 # =====================================================================
 # IMMEDIATE TESTING BLOCK
 # =====================================================================
 if __name__ == "__main__":
     print("--- Testing data_loader.py ---")
     
-    # 1. Test Download
+    # Test Download
     filepath = download_text8()
     
-    # 2. Test Loading (Limit to 500,000 words for testing so it's fast)
-    # The full text8 has about 17 million words!
+    # Test Loading (Limit to 500,000 words for testing so it's fast)
     words = load_words(filepath, max_words=500000)
     print(f"First 10 words: {words[:10]}")
     print(f"Total words loaded: {len(words)}")
     
-    # 3. Test Vocabulary Building
+    # Test Vocabulary Building
     word2id, id2word, vocab_counts = build_vocab(words, min_freq=5)
     
-    # 4. Verify some basic mappings
+    # Verify some basic mappings
     sample_word = "the"
     if sample_word in word2id:
         sample_id = word2id[sample_word]
@@ -91,3 +140,16 @@ if __name__ == "__main__":
         print(f"Frequency of '{sample_word}': {vocab_counts[sample_word]}")
     else:
         print(f"'{sample_word}' got filtered out!")
+        
+    # Test Training Data Generation
+    training_data = generate_training_data(words, word2id, window_size=2)
+    
+    # Let's see the first 4 pairs to verify our sliding window works
+    print("\nFirst 4 training pairs (Center, Context):")
+    for center_id, context_id in training_data[:4]:
+        print(f"({id2word[center_id]}, {id2word[context_id]})")
+        
+    # Generate Negative Sampling Probabilities
+    neg_probs = get_negative_sampling_probabilities(vocab_counts, word2id)
+    print(f"\nProbability distribution array shape: {neg_probs.shape}")
+    print(f"Sum of probabilities (should be exactly 1.0): {np.sum(neg_probs)}")
