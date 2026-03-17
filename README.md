@@ -36,18 +36,22 @@ python3 eval.py
 
 The core of this implementation relies on calculating partial derivatives for the Binary Cross-Entropy loss.
 
-Let $v_c$ be the center word vector, $u_o$ be the true context word vector, and $u_k$ be the $K$ negative sample vectors. Using the standard Sigmoid function $\sigma(x) = \frac{1}{1+e^{-x}}, the objective function (Loss) for a single training pair is:
-$$ J = -\log(\sigma(u_o^Tv_c)) - \sum_{k=1}^{K}\log(\sigma(-u_k^Tv_c))$$
+Let $v_c$ be the center word vector, $u_o$ be the true context word vector, and $u_k$ be the $K$ negative sample vectors. Using the standard Sigmoid function $\sigma(x) = \frac{1}{1+e^{-x}}$, the objective function (Loss) for a single training pair is:
+
+$$J = -\log(\sigma(u_o^Tv_c)) - \sum_{k=1}^{K}\log(\sigma(-u_k^Tv_c))$$
 
 To optimize the weights using Stochastic Gradient Descent, we apply the chain rule to derive the gradients with respect to each vector:
 
 **1. Gradient w.r.t true context vector ($u_o$):**
+
 $$\frac{\partial J}{\partial u_o} = (\sigma(u_o^T v_c) - 1)v_c$$
 
 **2. Gradient w.r.t negative context vectors ($u_k$):**
+
 $$\frac{\partial J}{\partial u_k} = \sigma(u_k^T v_c)v_c$$
 
 **3. Gradient w.r.t center vector ($v_c$):**
+
 $$ \frac{\partial J}{\partial v_c} = (\sigma(u_o^Tv_c)-1)u_o + \sum^K_{k=1} \sigma(u_k^Tv_c)u_k$$
 
 These gradients are implemented as sparse matrix updates in `word2vec.py` to ensure computational efficiency.
